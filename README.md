@@ -1,4 +1,4 @@
-# atlify-iroh
+# atlify-relay
 
 Self-hosted dual-region [Iroh](https://www.iroh.computer/) relay cluster on AWS Lightsail (`us-west-2` Oregon + `eu-central-1` Frankfurt) for Mudita Kompakt community apps.
 
