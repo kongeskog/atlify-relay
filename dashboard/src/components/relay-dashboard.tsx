@@ -37,6 +37,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LatencyProbe } from "@/components/latency-probe";
 import { RelayTopology } from "@/components/relay-topology";
 import {
   type FleetSnapshot,
@@ -62,9 +63,15 @@ const RESOURCES_CONFIG = {
   mem_pct: { label: "Memory %", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
+const HEALTH_CONFIG = {
+  packets_sent_ps: { label: "Packets/s", color: "var(--chart-1)" },
+  packets_dropped_ps: { label: "Dropped/s", color: "var(--chart-5)" },
+  accepts_pm: { label: "Connects/min", color: "var(--chart-3)" },
+} satisfies ChartConfig;
+
 const DAILY_CONFIG = {
-  us_mb: { label: "US West", color: "var(--chart-1)" },
-  eu_mb: { label: "EU Central", color: "var(--chart-2)" },
+  us_mb: { label: "US West (MB/day)", color: "var(--chart-1)" },
+  eu_mb: { label: "EU Central (MB/day)", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
 function formatAxisTime(ts: number): string {
@@ -162,6 +169,9 @@ function buildMergedSeries(nodes: NodeSnapshot[], regionFilter: string) {
     let relayed_bps = 0;
     let cpu_sum = 0;
     let mem_sum = 0;
+    let packets_sent_ps = 0;
+    let packets_dropped_ps = 0;
+    let accepts_pm = 0;
     let count = 0;
 
     // For each node, take its single nearest sample within ±25s so slight
@@ -175,6 +185,9 @@ function buildMergedSeries(nodes: NodeSnapshot[], regionFilter: string) {
       relayed_bps += pt.relayed_bps;
       cpu_sum += pt.cpu_pct;
       mem_sum += pt.mem_pct;
+      packets_sent_ps += pt.packets_sent_ps ?? 0;
+      packets_dropped_ps += pt.packets_dropped_ps ?? 0;
+      accepts_pm += pt.accepts_pm ?? 0;
       count += 1;
     }
 
@@ -187,6 +200,9 @@ function buildMergedSeries(nodes: NodeSnapshot[], regionFilter: string) {
       relayed_kbps: Number((relayed_bps / 1000).toFixed(2)),
       cpu_pct: Number((cpu_sum / Math.max(count, 1)).toFixed(1)),
       mem_pct: Number((mem_sum / Math.max(count, 1)).toFixed(1)),
+      packets_sent_ps: Number(packets_sent_ps.toFixed(2)),
+      packets_dropped_ps: Number(packets_dropped_ps.toFixed(2)),
+      accepts_pm: Number(accepts_pm.toFixed(2)),
     };
   });
 }
@@ -194,9 +210,20 @@ function buildMergedSeries(nodes: NodeSnapshot[], regionFilter: string) {
 function buildDailyHistory(nodes: NodeSnapshot[]) {
   const byDate = new Map<string, { date: string; us_mb: number; eu_mb: number }>();
   for (const node of nodes) {
-    for (const row of node.daily_history) {
+    const sorted = [...node.daily_history].sort((a, b) => a.date.localeCompare(b.date));
+    let prevMonth = "";
+    let prevBytes = 0;
+    for (const row of sorted) {
+      const month = row.date.slice(0, 7);
+      const deltaBytes =
+        month === prevMonth && row.month_tx_bytes >= prevBytes
+          ? row.month_tx_bytes - prevBytes
+          : row.month_tx_bytes;
+      prevMonth = month;
+      prevBytes = row.month_tx_bytes;
+
       const entry = byDate.get(row.date) ?? { date: row.date, us_mb: 0, eu_mb: 0 };
-      const mb = Number((row.month_tx_bytes / 1_000_000).toFixed(2));
+      const mb = Number((deltaBytes / 1_000_000).toFixed(2));
       if (node.region.startsWith("us")) entry.us_mb = mb;
       else entry.eu_mb = mb;
       byDate.set(row.date, entry);
@@ -211,11 +238,12 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
   const [data, setData] = React.useState<FleetSnapshot>(initialData);
   const [live, setLive] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
-  const [metricTab, setMetricTab] = React.useState<"throughput" | "clients" | "resources">(
-    "throughput",
-  );
+  const [metricTab, setMetricTab] = React.useState<
+    "throughput" | "clients" | "health" | "resources"
+  >("throughput");
   const [regionFilter, setRegionFilter] = React.useState<string>("all");
   const [copiedHost, setCopiedHost] = React.useState<string | null>(null);
+  const [browserRtts, setBrowserRtts] = React.useState<Record<string, number | null>>({});
 
   const fetchMetrics = React.useCallback(async () => {
     setRefreshing(true);
@@ -386,12 +414,16 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
           </Card>
         </section>
 
-        {/* Live Animated Iroh Relay Topology */}
+        {/* Live Animated Iroh Relay Topology & World Map */}
         <RelayTopology
           data={data}
           regionFilter={regionFilter}
           onSelectRegion={setRegionFilter}
+          browserRtts={browserRtts}
         />
+
+        {/* Client-side Live Browser RTT Probe */}
+        <LatencyProbe nodes={data.nodes} onMeasured={setBrowserRtts} />
 
         {/* Full-Width Interactive Area Chart (shadcn dashboard-01 style) */}
         <Card className="shadow-none">
@@ -414,6 +446,9 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                   </TabsTrigger>
                   <TabsTrigger value="clients" className="text-xs px-2.5">
                     Clients
+                  </TabsTrigger>
+                  <TabsTrigger value="health" className="text-xs px-2.5">
+                    Health
                   </TabsTrigger>
                   <TabsTrigger value="resources" className="text-xs px-2.5">
                     Resources
@@ -523,6 +558,62 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                     fill="url(#gClients)"
                     stroke="var(--color-active_clients)"
                     strokeWidth={1.75}
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ChartContainer>
+            )}
+
+            {metricTab === "health" && (
+              <ChartContainer config={HEALTH_CONFIG} className="h-[260px] w-full">
+                <AreaChart data={series} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="gPktsSent" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--color-packets_sent_ps)" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="var(--color-packets_sent_ps)" stopOpacity={0.01} />
+                    </linearGradient>
+                    <linearGradient id="gPktsDrop" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--color-packets_dropped_ps)" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="var(--color-packets_dropped_ps)" stopOpacity={0.01} />
+                    </linearGradient>
+                    <linearGradient id="gAccepts" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--color-accepts_pm)" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="var(--color-accepts_pm)" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="time"
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={10}
+                    minTickGap={40}
+                  />
+                  <YAxis tickLine={false} axisLine={false} width={36} />
+                  <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                  <Area
+                    dataKey="packets_sent_ps"
+                    type="monotone"
+                    fill="url(#gPktsSent)"
+                    stroke="var(--color-packets_sent_ps)"
+                    strokeWidth={1.75}
+                    isAnimationActive={false}
+                  />
+                  <Area
+                    dataKey="packets_dropped_ps"
+                    type="monotone"
+                    fill="url(#gPktsDrop)"
+                    stroke="var(--color-packets_dropped_ps)"
+                    strokeWidth={1.75}
+                    isAnimationActive={false}
+                  />
+                  <Area
+                    dataKey="accepts_pm"
+                    type="monotone"
+                    fill="url(#gAccepts)"
+                    stroke="var(--color-accepts_pm)"
+                    strokeWidth={1.5}
                     isAnimationActive={false}
                   />
                 </AreaChart>
@@ -663,6 +754,54 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                     </div>
                     <Progress value={Math.min(node.quota.pct_soft, 100)} className="h-1.5" />
                   </div>
+
+                  {node.uptime_days && node.uptime_days.length > 0 && (() => {
+                    const tracked = node.uptime_days.filter((d) => d.total > 0);
+                    const okSum = tracked.reduce((s, d) => s + d.ok, 0);
+                    const totSum = tracked.reduce((s, d) => s + d.total, 0);
+                    const overallPct =
+                      totSum > 0 ? ((okSum / totSum) * 100).toFixed(2) : "100.00";
+                    return (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">30-day uptime</span>
+                          <span className="font-mono text-emerald-600 tabular-nums dark:text-emerald-400">
+                            {overallPct}%
+                          </span>
+                        </div>
+                        <div
+                          className="flex h-4 items-stretch gap-[3px]"
+                          aria-label={`30-day uptime for ${node.label}`}
+                        >
+                          {node.uptime_days.map((day) => {
+                            const barColor =
+                              day.pct === null
+                                ? "bg-muted"
+                                : day.pct >= 99
+                                  ? "bg-emerald-500/85 hover:bg-emerald-400"
+                                  : day.pct >= 95
+                                    ? "bg-amber-500/85 hover:bg-amber-400"
+                                    : "bg-rose-500/85 hover:bg-rose-400";
+                            const tip =
+                              day.pct === null
+                                ? `${day.date} · No data`
+                                : `${day.date} · ${day.pct}% operational (${day.ok}/${day.total} checks)`;
+                            return (
+                              <span
+                                key={day.date}
+                                title={tip}
+                                className={`flex-1 rounded-[2px] transition-colors ${barColor}`}
+                              />
+                            );
+                          })}
+                        </div>
+                        <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+                          <span>30 days ago</span>
+                          <span>Today</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
             </CardContent>
@@ -671,12 +810,12 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
           {/* Daily Egress & Guardrails */}
           <Card className="shadow-none lg:col-span-2">
             <CardHeader className="border-b pb-4">
-              <CardTitle className="text-base font-medium">Daily Usage &amp; Limits</CardTitle>
+              <CardTitle className="text-base font-medium">Daily Usage &amp; Burn Rate</CardTitle>
               <CardDescription>
-                UTC month-to-date egress ({data.nodes[0]?.quota.month_utc})
+                Daily egress delta &amp; 30-day projection ({data.nodes[0]?.quota.month_utc})
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6 pt-6">
+            <CardContent className="space-y-5 pt-6">
               <ChartContainer config={DAILY_CONFIG} className="h-[150px] w-full">
                 <BarChart data={dailyData} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
                   <CartesianGrid vertical={false} strokeDasharray="3 3" />
@@ -708,6 +847,30 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                   />
                 </BarChart>
               </ChartContainer>
+
+              {/* 30-Day Burn-Rate Projection */}
+              {(() => {
+                const projPct =
+                  data.totals.soft_limit_bytes > 0
+                    ? (data.totals.projected_30d_bytes / data.totals.soft_limit_bytes) * 100
+                    : 0;
+                return (
+                  <div className="space-y-1.5 rounded-lg border bg-muted/30 p-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">Projected 30-day pace</span>
+                      <span className="font-mono font-medium tabular-nums">
+                        {formatBytes(data.totals.projected_30d_bytes)} /{" "}
+                        {formatBytes(data.totals.soft_limit_bytes)}
+                      </span>
+                    </div>
+                    <Progress value={Math.min(projPct, 100)} className="h-1.5" />
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                      <span>{projPct.toFixed(2)}% of auto-cutoff</span>
+                      <span>AWS free pool: {formatBytes(data.totals.aws_quota_bytes)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <dl className="divide-y text-xs">
                 <div className="flex items-center justify-between py-2.5">

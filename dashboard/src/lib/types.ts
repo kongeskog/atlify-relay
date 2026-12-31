@@ -6,6 +6,16 @@ export interface SeriesPoint {
   relayed_bps: number;
   cpu_pct: number;
   mem_pct: number;
+  packets_sent_ps?: number;
+  packets_dropped_ps?: number;
+  accepts_pm?: number;
+}
+
+export interface UptimeDay {
+  date: string;
+  ok: number;
+  total: number;
+  pct: number | null;
 }
 
 export interface DailyHistoryRow {
@@ -71,6 +81,7 @@ export interface NodeSnapshot {
   };
   series: SeriesPoint[];
   daily_history: DailyHistoryRow[];
+  uptime_days?: UptimeDay[];
 }
 
 export interface FleetSnapshot {

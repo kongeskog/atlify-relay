@@ -36,6 +36,9 @@ struct SeriesPoint {
     relayed_bps: f64,
     cpu_pct: f64,
     mem_pct: f64,
+    packets_sent_ps: f64,
+    packets_dropped_ps: f64,
+    accepts_pm: f64,
 }
 
 #[derive(Clone, Serialize)]
@@ -605,6 +608,18 @@ fn main() {
     let prev_prom = read_prom_metrics(&prom_agent);
     let mut prev_relayed = prev_prom.get("relayserver_bytes_sent_total").copied().unwrap_or(0.0)
         + prev_prom.get("relayserver_bytes_recv_total").copied().unwrap_or(0.0);
+    let mut prev_pkts_sent = prev_prom
+        .get("relayserver_send_packets_sent_total")
+        .copied()
+        .unwrap_or(0.0);
+    let mut prev_pkts_dropped = prev_prom
+        .get("relayserver_send_packets_dropped_total")
+        .copied()
+        .unwrap_or(0.0);
+    let mut prev_accepts = prev_prom
+        .get("relayserver_accepts_total")
+        .copied()
+        .unwrap_or(0.0);
     let mut prev_t = Instant::now();
 
     // Initial point + immediate push on startup
@@ -628,6 +643,9 @@ fn main() {
         } else {
             0.0
         },
+        packets_sent_ps: 0.0,
+        packets_dropped_ps: 0.0,
+        accepts_pm: 0.0,
     });
     let tls_info = refresh_tls_info(&hostname, &tls_config, &mut tls_cache);
     let snap = build_snapshot(
@@ -674,6 +692,26 @@ fn main() {
             + prom.get("relayserver_bytes_recv_total").copied().unwrap_or(0.0);
         let relayed_bps = round1((relayed - prev_relayed).max(0.0) / dt);
         prev_relayed = relayed;
+
+        let pkts_sent = prom
+            .get("relayserver_send_packets_sent_total")
+            .copied()
+            .unwrap_or(0.0);
+        let pkts_dropped = prom
+            .get("relayserver_send_packets_dropped_total")
+            .copied()
+            .unwrap_or(0.0);
+        let accepts_f = prom
+            .get("relayserver_accepts_total")
+            .copied()
+            .unwrap_or(0.0);
+        let packets_sent_ps = round2((pkts_sent - prev_pkts_sent).max(0.0) / dt);
+        let packets_dropped_ps = round2((pkts_dropped - prev_pkts_dropped).max(0.0) / dt);
+        let accepts_pm = round2(((accepts_f - prev_accepts).max(0.0) / dt) * 60.0);
+        prev_pkts_sent = pkts_sent;
+        prev_pkts_dropped = pkts_dropped;
+        prev_accepts = accepts_f;
+
         prev_t = now_t;
 
         let (running, rss_mb, max_fds) = read_relay_proc_info();
@@ -700,6 +738,9 @@ fn main() {
             } else {
                 0.0
             },
+            packets_sent_ps,
+            packets_dropped_ps,
+            accepts_pm,
         });
 
         let tls_info = refresh_tls_info(&hostname, &tls_config, &mut tls_cache);

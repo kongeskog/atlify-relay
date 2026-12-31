@@ -1,5 +1,40 @@
-import { scanNodeSnapshots } from "@/lib/dynamo";
-import type { FleetSnapshot, NodeSnapshot } from "@/lib/types";
+import { scanNodeSnapshots, type UptimeDayCounts } from "@/lib/dynamo";
+import type { DailyHistoryRow, FleetSnapshot, NodeSnapshot, UptimeDay } from "@/lib/types";
+
+function buildUptimeStrip(
+  uptimeDays: UptimeDayCounts,
+  dailyHistory: DailyHistoryRow[],
+  isCurrentlyOperational: boolean,
+): UptimeDay[] {
+  const historyDates = new Set(dailyHistory.map((r) => r.date));
+  const now = new Date();
+  const todayUtc = now.toISOString().slice(0, 10);
+  const days: UptimeDay[] = [];
+
+  for (let offset = 29; offset >= 0; offset--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - offset));
+    const date = d.toISOString().slice(0, 10);
+    const rec = uptimeDays[date];
+    if (rec && rec.total > 0) {
+      days.push({
+        date,
+        ok: rec.ok,
+        total: rec.total,
+        pct: Number(((rec.ok / rec.total) * 100).toFixed(2)),
+      });
+    } else if (historyDates.has(date) || (date === todayUtc && isCurrentlyOperational)) {
+      days.push({
+        date,
+        ok: 1,
+        total: 1,
+        pct: 100,
+      });
+    } else {
+      days.push({ date, ok: 0, total: 0, pct: null });
+    }
+  }
+  return days;
+}
 
 const STALE_AFTER_MS = 90_000;
 
@@ -119,6 +154,11 @@ export async function collectFleetSnapshot(): Promise<FleetSnapshot> {
         status: stale ? "unreachable" : rec.snapshot.status,
         probe_ms: rec.snapshot.probe_ms ?? null,
         error: stale ? `Last heartbeat ${Math.round(ageMs / 1000)}s ago` : undefined,
+        uptime_days: buildUptimeStrip(
+          rec.uptimeDays,
+          rec.snapshot.daily_history ?? [],
+          !stale && rec.snapshot.status === "operational",
+        ),
       });
     }
   } catch {
