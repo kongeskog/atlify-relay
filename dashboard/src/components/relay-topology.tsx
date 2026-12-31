@@ -973,7 +973,7 @@ export function RelayTopology({
               {/* Direct P2P / QAD path across bottom */}
               <path
                 id="pDirect"
-                d="M 146 238 C 280 248, 680 248, 814 238"
+                d="M 146 244 C 280 252, 680 252, 814 244"
                 fill="none"
                 stroke="#34d399"
                 strokeWidth={directHighlighted ? 2.1 : 1.3}
@@ -991,7 +991,7 @@ export function RelayTopology({
               {/* NAT hole-punching probes */}
               <path
                 id="pPunchL"
-                d="M 146 238 L 468 243"
+                d="M 146 244 L 468 248"
                 fill="none"
                 stroke="#fbbf24"
                 strokeWidth="2"
@@ -1000,7 +1000,7 @@ export function RelayTopology({
               />
               <path
                 id="pPunchR"
-                d="M 814 238 L 492 243"
+                d="M 814 244 L 492 248"
                 fill="none"
                 stroke="#fbbf24"
                 strokeWidth="2"
@@ -1015,10 +1015,10 @@ export function RelayTopology({
                 fill="none"
                 opacity={regionFilter === "all" ? 0.7 : 0.2}
               >
-                <path d="M 192 216 L 192 260" strokeDasharray="3 4" />
+                <path d="M 192 222 L 192 266" strokeDasharray="3 4" />
                 <text
                   x="192"
-                  y="273"
+                  y="279"
                   textAnchor="middle"
                   fill="#64748b"
                   fontFamily="var(--font-geist-mono), ui-monospace, monospace"
@@ -1026,10 +1026,10 @@ export function RelayTopology({
                 >
                   NAT
                 </text>
-                <path d="M 768 216 L 768 260" strokeDasharray="3 4" />
+                <path d="M 768 222 L 768 266" strokeDasharray="3 4" />
                 <text
                   x="768"
-                  y="273"
+                  y="279"
                   textAnchor="middle"
                   fill="#64748b"
                   fontFamily="var(--font-geist-mono), ui-monospace, monospace"
@@ -1039,38 +1039,42 @@ export function RelayTopology({
                 </text>
               </g>
 
-              {/* Direct QUIC / QAD center pill */}
+              {/* Direct QUIC / QAD center pill (positioned cleanly above the path) */}
               <g
                 opacity={
-                  regionFilter === "all" ? (directHighlighted ? 1 : 0.5) : 0.2
+                  regionFilter === "all"
+                    ? directHighlighted || punching
+                      ? 1
+                      : 0.6
+                    : 0.2
                 }
               >
                 <rect
                   x="384"
-                  y="230"
+                  y="204"
                   width="192"
                   height="24"
                   rx="12"
-                  fill="#090c12"
+                  fill="#0f1522"
                   stroke={
                     punching
-                      ? "#92400e"
+                      ? "#d97706"
                       : directHighlighted
-                        ? "#14532d"
+                        ? "#15803d"
                         : "#1e293b"
                   }
-                  strokeWidth="1"
+                  strokeWidth="1.1"
                 />
                 <text
                   x="480"
-                  y="245.5"
+                  y="219.5"
                   textAnchor="middle"
                   fill={
                     punching
-                      ? "#fcd34d"
+                      ? "#fde68a"
                       : directHighlighted
                         ? "#6ee7b7"
-                        : "#64748b"
+                        : "#94a3b8"
                   }
                   fontFamily="var(--font-geist-mono), ui-monospace, monospace"
                   fontSize="10"
