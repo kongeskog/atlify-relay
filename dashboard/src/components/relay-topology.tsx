@@ -548,14 +548,14 @@ export function RelayTopology({
   const euPeerCount = euNode?.relay.active_clients ?? 0;
 
   const leftPeers = [
-    { label: "Peer · QUIC", sub: "Ed25519", x: 30, y: 58 },
-    { label: "Peer · Mobile", sub: "Kompakt", x: 18, y: 112 },
-    { label: "Peer · Node", sub: "TLS 1.3", x: 30, y: 166 },
+    { label: "Endpoint #1", sub: "QUIC · E2EE", x: 30, y: 58 },
+    { label: "Endpoint #2", sub: "QUIC · E2EE", x: 18, y: 112 },
+    { label: "Endpoint #3", sub: "QUIC · E2EE", x: 30, y: 166 },
   ];
   const rightPeers = [
-    { label: "Peer · EU", sub: "Ed25519", x: 814, y: 58 },
-    { label: "Peer · Mobile", sub: "Kompakt", x: 826, y: 112 },
-    { label: "Peer · Node", sub: "TLS 1.3", x: 814, y: 166 },
+    { label: "Endpoint #1", sub: "QUIC · E2EE", x: 814, y: 58 },
+    { label: "Endpoint #2", sub: "QUIC · E2EE", x: 826, y: 112 },
+    { label: "Endpoint #3", sub: "QUIC · E2EE", x: 814, y: 166 },
   ];
 
   const directHighlighted = isLifecycle ? phase === 2 : usActive || euActive;
@@ -971,7 +971,7 @@ export function RelayTopology({
                     fontFamily="var(--font-geist-mono), ui-monospace, monospace"
                     fontSize="9"
                   >
-                    {peer.sub}
+                    {lit ? peer.sub : "Standby"}
                   </text>
                 </g>
               );
