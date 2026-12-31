@@ -463,13 +463,13 @@ export function RelayTopology({
           for (let k = 0; k < 2; k++) {
             const u = (sec * s + k * 0.5) % 1;
             if (u < 0.36) {
-              place(cursor++, usPeers[1], u / 0.36, "#38bdf8", "url(#glowCyan)", 3.6, 0.98);
+              place(cursor++, usPeers[2], u / 0.36, "#38bdf8", "url(#glowCyan)", 3.6, 0.98);
             } else if (u < 0.64) {
               place(cursor++, pMesh, (u - 0.36) / 0.28, "#38bdf8", "url(#glowCyan)", 3.6, 0.98);
             } else {
               place(
                 cursor++,
-                euPeers[1],
+                euPeers[2],
                 1 - (u - 0.64) / 0.36,
                 "#38bdf8",
                 "url(#glowCyan)",
@@ -873,28 +873,28 @@ export function RelayTopology({
                   d="M 134 131 C 168 131, 184 126, 218 126"
                   fill="none"
                   stroke={usOk ? "#38bdf8" : "#ef4444"}
-                  strokeWidth={
-                    (usActive || isLifecycle) && relayHighlighted ? 2.1 : 1.1
-                  }
+                  strokeWidth={usActive && relayHighlighted ? 1.9 : 1.1}
                   strokeOpacity={
-                    (usActive || isLifecycle) && relayHighlighted
-                      ? 0.78
-                      : usOk
-                        ? 0.24
-                        : 0.25
+                    usActive && relayHighlighted ? 0.7 : usOk ? 0.22 : 0.25
                   }
-                  strokeDasharray={usActive || isLifecycle ? undefined : "3 5"}
+                  strokeDasharray={usActive ? undefined : "3 5"}
                 />
                 <path
                   id="pUs2"
-                  d="M 146 185 C 178 185, 188 148, 218 144"
+                  d="M 146 182 C 178 182, 188 148, 218 144"
                   fill="none"
                   stroke={usOk ? "#38bdf8" : "#ef4444"}
-                  strokeWidth={usPeerCount >= 3 && relayHighlighted ? 1.8 : 1.1}
-                  strokeOpacity={
-                    usPeerCount >= 3 && relayHighlighted ? 0.65 : usOk ? 0.2 : 0.25
+                  strokeWidth={
+                    (usPeerCount >= 3 || isLifecycle) && relayHighlighted ? 2.1 : 1.1
                   }
-                  strokeDasharray={usPeerCount >= 3 ? undefined : "3 5"}
+                  strokeOpacity={
+                    (usPeerCount >= 3 || isLifecycle) && relayHighlighted
+                      ? 0.8
+                      : usOk
+                        ? 0.22
+                        : 0.25
+                  }
+                  strokeDasharray={usPeerCount >= 3 || isLifecycle ? undefined : "3 5"}
                 />
               </g>
 
@@ -916,28 +916,28 @@ export function RelayTopology({
                   d="M 826 131 C 792 131, 776 126, 742 126"
                   fill="none"
                   stroke={euOk ? "#38bdf8" : "#ef4444"}
-                  strokeWidth={
-                    (euActive || isLifecycle) && relayHighlighted ? 2.1 : 1.1
-                  }
+                  strokeWidth={euActive && relayHighlighted ? 1.9 : 1.1}
                   strokeOpacity={
-                    (euActive || isLifecycle) && relayHighlighted
-                      ? 0.78
-                      : euOk
-                        ? 0.24
-                        : 0.25
+                    euActive && relayHighlighted ? 0.7 : euOk ? 0.22 : 0.25
                   }
-                  strokeDasharray={euActive || isLifecycle ? undefined : "3 5"}
+                  strokeDasharray={euActive ? undefined : "3 5"}
                 />
                 <path
                   id="pEu2"
-                  d="M 814 185 C 782 185, 772 148, 742 144"
+                  d="M 814 182 C 782 182, 772 148, 742 144"
                   fill="none"
                   stroke={euOk ? "#38bdf8" : "#ef4444"}
-                  strokeWidth={euPeerCount >= 3 && relayHighlighted ? 1.8 : 1.1}
-                  strokeOpacity={
-                    euPeerCount >= 3 && relayHighlighted ? 0.65 : euOk ? 0.2 : 0.25
+                  strokeWidth={
+                    (euPeerCount >= 3 || isLifecycle) && relayHighlighted ? 2.1 : 1.1
                   }
-                  strokeDasharray={euPeerCount >= 3 ? undefined : "3 5"}
+                  strokeOpacity={
+                    (euPeerCount >= 3 || isLifecycle) && relayHighlighted
+                      ? 0.8
+                      : euOk
+                        ? 0.22
+                        : 0.25
+                  }
+                  strokeDasharray={euPeerCount >= 3 || isLifecycle ? undefined : "3 5"}
                 />
               </g>
 
@@ -970,10 +970,10 @@ export function RelayTopology({
                 MESH
               </text>
 
-              {/* Direct P2P / QAD path across bottom (dead-straight horizontal axis) */}
+              {/* Direct P2P / QAD tunnel connecting Left Endpoint #3 <-> Right Endpoint #3 */}
               <path
                 id="pDirect"
-                d="M 146 244 L 814 244"
+                d="M 146 193 C 168 193, 168 244, 192 244 L 768 244 C 792 244, 792 193, 814 193"
                 fill="none"
                 stroke="#34d399"
                 strokeWidth={directHighlighted ? 2.1 : 1.3}
@@ -981,17 +981,17 @@ export function RelayTopology({
                   regionFilter === "all"
                     ? directHighlighted
                       ? isLifecycle
-                        ? 0.85
-                        : 0.42
+                        ? 0.88
+                        : 0.48
                       : 0.14
                     : 0.08
                 }
               />
 
-              {/* NAT hole-punching probes terminating cleanly at the center pill edges */}
+              {/* NAT hole-punching probes originating from both Endpoint #3 cards */}
               <path
                 id="pPunchL"
-                d="M 146 244 L 382 244"
+                d="M 146 193 C 168 193, 168 244, 192 244 L 382 244"
                 fill="none"
                 stroke="#fbbf24"
                 strokeWidth="2"
@@ -1000,13 +1000,29 @@ export function RelayTopology({
               />
               <path
                 id="pPunchR"
-                d="M 814 244 L 578 244"
+                d="M 814 193 C 792 193, 792 244, 768 244 L 578 244"
                 fill="none"
                 stroke="#fbbf24"
                 strokeWidth="2"
                 strokeDasharray="6 5"
                 strokeOpacity={punching ? 0.92 : 0}
               />
+
+              {/* Endpoint-to-Direct port anchor dots */}
+              <g opacity={regionFilter === "all" ? (directHighlighted || punching ? 0.95 : 0.35) : 0.15}>
+                <circle
+                  cx="146"
+                  cy="193"
+                  r="3"
+                  fill={punching ? "#fbbf24" : "#34d399"}
+                />
+                <circle
+                  cx="814"
+                  cy="193"
+                  r="3"
+                  fill={punching ? "#fbbf24" : "#34d399"}
+                />
+              </g>
 
               {/* NAT firewall markers */}
               <g
@@ -1063,7 +1079,7 @@ export function RelayTopology({
               <g opacity={usDimmed ? 0.2 : 1}>
                 {leftPeers.map((peer, idx) => {
                   const lit =
-                    (isLifecycle && idx === 1) ||
+                    (isLifecycle && idx === 2) ||
                     (!isLifecycle && usPeerCount > idx);
                   return (
                     <g
@@ -1134,7 +1150,7 @@ export function RelayTopology({
               <g opacity={euDimmed ? 0.2 : 1}>
                 {rightPeers.map((peer, idx) => {
                   const lit =
-                    (isLifecycle && idx === 1) ||
+                    (isLifecycle && idx === 2) ||
                     (!isLifecycle && euPeerCount > idx);
                   return (
                     <g

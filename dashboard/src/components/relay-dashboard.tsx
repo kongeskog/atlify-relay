@@ -242,6 +242,15 @@ function buildDailyHistory(nodes: NodeSnapshot[]) {
     .slice(-14);
 }
 
+function niceCeil(value: number, minCeil: number): number {
+  const v = Math.max(value, minCeil);
+  const exp = Math.floor(Math.log10(v));
+  const base = 10 ** exp;
+  const frac = v / base;
+  const nice = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 5 ? 5 : 10;
+  return nice * base;
+}
+
 export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) {
   const [data, setData] = React.useState<FleetSnapshot>(initialData);
   const [live, setLive] = React.useState(true);
@@ -251,6 +260,7 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
   >("throughput");
   const [timeframe, setTimeframe] = React.useState<"1h" | "24h">("1h");
   const [regionFilter, setRegionFilter] = React.useState<string>("all");
+  const [lockScale, setLockScale] = React.useState(true);
   const [copiedHost, setCopiedHost] = React.useState<string | null>(null);
   const [browserRtts, setBrowserRtts] = React.useState<Record<string, number | null>>({});
 
@@ -275,11 +285,38 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
     return () => clearInterval(id);
   }, [live, fetchMetrics]);
 
+  const allSeries = React.useMemo(
+    () => buildMergedSeries(data.nodes, "all", timeframe),
+    [data.nodes, timeframe],
+  );
   const series = React.useMemo(
-    () => buildMergedSeries(data.nodes, regionFilter, timeframe),
-    [data.nodes, regionFilter, timeframe],
+    () =>
+      regionFilter === "all"
+        ? allSeries
+        : buildMergedSeries(data.nodes, regionFilter, timeframe),
+    [allSeries, data.nodes, regionFilter, timeframe],
   );
   const dailyData = React.useMemo(() => buildDailyHistory(data.nodes), [data.nodes]);
+
+  // Fixed fleet-wide Y-axis ceilings so switching All / US West / EU Central
+  // keeps one consistent scale and never inflates quiet regions' noise.
+  const yDomains = React.useMemo(() => {
+    const ref = lockScale ? allSeries : series;
+    const maxKbps = ref.reduce(
+      (m, p) => Math.max(m, p.tx_kbps, p.rx_kbps, p.relayed_kbps),
+      0,
+    );
+    const maxClients = ref.reduce((m, p) => Math.max(m, p.active_clients), 0);
+    const maxHealth = ref.reduce(
+      (m, p) => Math.max(m, p.packets_sent_ps, p.packets_dropped_ps, p.accepts_pm),
+      0,
+    );
+    return {
+      throughput: [0, niceCeil(maxKbps * 1.15, lockScale ? 10 : 1)] as [number, number],
+      clients: [0, niceCeil(maxClients * 1.2, lockScale ? 10 : 2)] as [number, number],
+      health: [0, niceCeil(maxHealth * 1.15, lockScale ? 10 : 2)] as [number, number],
+    };
+  }, [allSeries, series, lockScale]);
 
   const totalSoftPct =
     data.totals.soft_limit_bytes > 0
@@ -493,6 +530,18 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                   ))}
                 </TabsList>
               </Tabs>
+
+              {regionFilter !== "all" && metricTab !== "resources" && (
+                <Button
+                  variant={lockScale ? "secondary" : "outline"}
+                  size="sm"
+                  className="h-8 px-2.5 font-mono text-[11px]"
+                  onClick={() => setLockScale((v) => !v)}
+                  title="Lock Y-axis to fleet scale for apples-to-apples regional comparison, or auto-zoom to this region"
+                >
+                  {lockScale ? "Scale: Fleet" : "Scale: Zoom"}
+                </Button>
+              )}
             </div>
           </CardHeader>
 
@@ -525,7 +574,8 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                   <YAxis
                     tickLine={false}
                     axisLine={false}
-                    width={52}
+                    width={60}
+                    domain={yDomains.throughput}
                     tickFormatter={(v) => `${v} KB/s`}
                   />
                   <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
@@ -575,7 +625,14 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                     tickMargin={10}
                     minTickGap={40}
                   />
-                  <YAxis tickLine={false} axisLine={false} width={32} allowDecimals={false} />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={60}
+                    domain={yDomains.clients}
+                    allowDecimals={false}
+                    tickFormatter={(v) => `${v} peers`}
+                  />
                   <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
                   <Area
                     dataKey="active_clients"
@@ -614,7 +671,13 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                     tickMargin={10}
                     minTickGap={40}
                   />
-                  <YAxis tickLine={false} axisLine={false} width={36} />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={60}
+                    domain={yDomains.health}
+                    tickFormatter={(v) => `${v}/s`}
+                  />
                   <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
                   <ChartLegend content={<ChartLegendContent />} />
                   <Area
@@ -669,7 +732,7 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                   <YAxis
                     tickLine={false}
                     axisLine={false}
-                    width={40}
+                    width={60}
                     domain={[0, 100]}
                     tickFormatter={(v) => `${v}%`}
                   />
