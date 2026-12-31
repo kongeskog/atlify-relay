@@ -970,10 +970,10 @@ export function RelayTopology({
                 MESH
               </text>
 
-              {/* Direct P2P / QAD path across bottom */}
+              {/* Direct P2P / QAD path across bottom (dead-straight horizontal axis) */}
               <path
                 id="pDirect"
-                d="M 146 244 C 280 252, 680 252, 814 244"
+                d="M 146 244 L 814 244"
                 fill="none"
                 stroke="#34d399"
                 strokeWidth={directHighlighted ? 2.1 : 1.3}
@@ -983,29 +983,29 @@ export function RelayTopology({
                       ? isLifecycle
                         ? 0.85
                         : 0.42
-                      : 0.16
+                      : 0.14
                     : 0.08
                 }
               />
 
-              {/* NAT hole-punching probes */}
+              {/* NAT hole-punching probes terminating cleanly at the center pill edges */}
               <path
                 id="pPunchL"
-                d="M 146 244 L 468 248"
+                d="M 146 244 L 382 244"
                 fill="none"
                 stroke="#fbbf24"
                 strokeWidth="2"
                 strokeDasharray="6 5"
-                strokeOpacity={punching ? 0.9 : 0}
+                strokeOpacity={punching ? 0.92 : 0}
               />
               <path
                 id="pPunchR"
-                d="M 814 244 L 492 248"
+                d="M 814 244 L 578 244"
                 fill="none"
                 stroke="#fbbf24"
                 strokeWidth="2"
                 strokeDasharray="6 5"
-                strokeOpacity={punching ? 0.9 : 0}
+                strokeOpacity={punching ? 0.92 : 0}
               />
 
               {/* NAT firewall markers */}
@@ -1036,54 +1036,6 @@ export function RelayTopology({
                   fontSize="9"
                 >
                   NAT
-                </text>
-              </g>
-
-              {/* Direct QUIC / QAD center pill (positioned cleanly above the path) */}
-              <g
-                opacity={
-                  regionFilter === "all"
-                    ? directHighlighted || punching
-                      ? 1
-                      : 0.6
-                    : 0.2
-                }
-              >
-                <rect
-                  x="384"
-                  y="204"
-                  width="192"
-                  height="24"
-                  rx="12"
-                  fill="#0f1522"
-                  stroke={
-                    punching
-                      ? "#d97706"
-                      : directHighlighted
-                        ? "#15803d"
-                        : "#1e293b"
-                  }
-                  strokeWidth="1.1"
-                />
-                <text
-                  x="480"
-                  y="219.5"
-                  textAnchor="middle"
-                  fill={
-                    punching
-                      ? "#fde68a"
-                      : directHighlighted
-                        ? "#6ee7b7"
-                        : "#94a3b8"
-                  }
-                  fontFamily="var(--font-geist-mono), ui-monospace, monospace"
-                  fontSize="10"
-                >
-                  {punching
-                    ? "UDP 7842 · HOLE-PUNCHING"
-                    : isLifecycle && phase === 2
-                      ? "DIRECT P2P · QUIC UPGRADED"
-                      : `DIRECT QUIC · QAD ${qadOkPct}%`}
                 </text>
               </g>
 
@@ -1484,8 +1436,58 @@ export function RelayTopology({
             </g>
           )}
 
-          {/* Animated Glowing Packet Layer (always on top) */}
+          {/* Animated Glowing Packet Layer */}
           <g ref={packetLayerRef} />
+
+          {/* Direct QUIC / QAD center pill rendered ABOVE packets on the y=244 axis */}
+          {!isMap && (
+            <g
+              opacity={
+                regionFilter === "all"
+                  ? directHighlighted || punching
+                    ? 1
+                    : 0.72
+                  : 0.2
+              }
+            >
+              <rect
+                x="384"
+                y="232"
+                width="192"
+                height="24"
+                rx="12"
+                fill="#090c12"
+                stroke={
+                  punching
+                    ? "#d97706"
+                    : directHighlighted
+                      ? "#15803d"
+                      : "#1e293b"
+                }
+                strokeWidth="1.1"
+              />
+              <text
+                x="480"
+                y="247.5"
+                textAnchor="middle"
+                fill={
+                  punching
+                    ? "#fde68a"
+                    : directHighlighted
+                      ? "#6ee7b7"
+                      : "#94a3b8"
+                }
+                fontFamily="var(--font-geist-mono), ui-monospace, monospace"
+                fontSize="10"
+              >
+                {punching
+                  ? "UDP 7842 · HOLE-PUNCHING"
+                  : isLifecycle && phase === 2
+                    ? "DIRECT P2P · QUIC UPGRADED"
+                    : `DIRECT QUIC · QAD ${qadOkPct}%`}
+              </text>
+            </g>
+          )}
         </svg>
       </div>
 
