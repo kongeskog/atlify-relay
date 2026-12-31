@@ -80,6 +80,7 @@ export interface NodeSnapshot {
     days_left: number | null;
   };
   series: SeriesPoint[];
+  series_24h?: SeriesPoint[];
   daily_history: DailyHistoryRow[];
   uptime_days?: UptimeDay[];
 }

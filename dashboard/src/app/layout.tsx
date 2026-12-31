@@ -15,9 +15,24 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://status.atlify.com"),
   title: "Atlify Relay Status — Realtime Iroh Network Telemetry",
   description:
     "Live status, throughput, active connections, and monthly bandwidth quota for Atlify's dual-region Iroh relay cluster.",
+  openGraph: {
+    title: "Atlify Relay Status — Realtime Iroh Network Telemetry",
+    description:
+      "Live status, latency, active endpoints, and monthly bandwidth quota for Atlify's dual-region Iroh 1.7 relay cluster.",
+    url: "https://status.atlify.com",
+    siteName: "Atlify Relay Status",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Atlify Relay Status — Realtime Iroh Network Telemetry",
+    description:
+      "Live dual-region Iroh 1.7 QUIC relay status, latency probe, and network telemetry.",
+  },
 };
 
 export default function RootLayout({

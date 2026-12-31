@@ -1,0 +1,77 @@
+name: Relay Status Monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check live relay health, TLS expiry, and quota thresholds
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ATLIFY_METRICS_TOKEN: ${{ secrets.ATLIFY_METRICS_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # If ATLIFY_METRICS_TOKEN is configured, also trigger stateful deduped webhook check
+          if [[ -n "${ATLIFY_METRICS_TOKEN:-}" ]]; then
+            code="$(curl -s -o /tmp/alert-check.json -w '%{http_code}' \
+              -H "Authorization: Bearer ${ATLIFY_METRICS_TOKEN}" \
+              https://status.atlify.com/api/alerts/check)"
+            cat /tmp/alert-check.json
+            echo ""
+            if [[ "$code" != "200" ]]; then
+              echo "::error::Relay alert check returned HTTP ${code}"
+              exit 1
+            fi
+            exit 0
+          fi
+
+          # Fallback: inspect public /api/metrics directly (works with zero secrets; GitHub emails on failure)
+          curl -fsSL https://status.atlify.com/api/metrics > /tmp/metrics.json
+          python3 - <<'PY'
+          import json, os, sys, urllib.request
+
+          with open("/tmp/metrics.json") as f:
+              data = json.load(f)
+
+          alerts = []
+          for node in data.get("nodes", []):
+              reg = node.get("region", "unknown")
+              st = node.get("status")
+              if st != "operational":
+                  alerts.append(f"{reg}: status={st} ({node.get('error') or 'unhealthy'})")
+              days = (node.get("tls") or {}).get("days_left")
+              if days is not None and days < 14:
+                  alerts.append(f"{reg}: TLS expires in {days} days")
+              pct = (node.get("quota") or {}).get("pct_soft", 0)
+              if pct >= 80:
+                  alerts.append(f"{reg}: monthly egress at {pct:.1f}% of 900 GB cutoff")
+
+          if not alerts:
+              t = data.get("totals", {})
+              print(f"OK: {t.get('nodes_online')}/{t.get('nodes_total')} operational")
+              sys.exit(0)
+
+          msg = "Atlify Relay Alert:\n" + "\n".join(f"- {a}" for a in alerts) + "\nhttps://status.atlify.com"
+          print(msg, file=sys.stderr)
+
+          webhook = os.environ.get("ALERT_WEBHOOK_URL", "").strip()
+          if webhook:
+              payload = json.dumps({"content": msg, "text": msg}).encode("utf-8")
+              req = urllib.request.Request(
+                  webhook,
+                  data=payload,
+                  method="POST",
+                  headers={"Content-Type": "application/json"},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=10) as resp:
+                      resp.read()
+              except Exception as exc:
+                  print(f"Webhook delivery error: {exc}", file=sys.stderr)
+          sys.exit(1)
+          PY

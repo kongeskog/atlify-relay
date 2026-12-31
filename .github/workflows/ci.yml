@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  dashboard:
+    name: Dashboard (TypeScript + Next.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  rust:
+    name: Rust (metrics-agent + smoke-test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            metrics-agent/target
+            smoke-test/target
+          key: ${{ runner.os }}-ci-rust-${{ hashFiles('metrics-agent/Cargo.lock', 'smoke-test/Cargo.lock') }}
+      - run: cargo check --manifest-path metrics-agent/Cargo.toml
+      - run: cargo check --manifest-path smoke-test/Cargo.toml
+
+  hygiene:
+    name: Secret & Privacy Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan tracked files for secrets or private keys
+        run: |
+          set -euo pipefail
+          if git grep -nI -E 'atlify_(metrics|skriv|chess|hc|app)_[0-9a-f]{16,}|AKIA[0-9A-Z]{16}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY'; then
+            echo "::error::Potential secret or private key detected in tracked files!"
+            exit 1
+          fi
+          echo "Hygiene scan passed."

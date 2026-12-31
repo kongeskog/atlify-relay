@@ -154,6 +154,7 @@ export async function collectFleetSnapshot(): Promise<FleetSnapshot> {
         status: stale ? "unreachable" : rec.snapshot.status,
         probe_ms: rec.snapshot.probe_ms ?? null,
         error: stale ? `Last heartbeat ${Math.round(ageMs / 1000)}s ago` : undefined,
+        series_24h: rec.series24h.length > 0 ? rec.series24h : rec.snapshot.series,
         uptime_days: buildUptimeStrip(
           rec.uptimeDays,
           rec.snapshot.daily_history ?? [],

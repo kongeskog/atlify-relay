@@ -139,19 +139,27 @@ function findNearestPoint(series: SeriesPoint[], targetTs: number, maxGapMs: num
   return bestDiff <= maxGapMs ? best : null;
 }
 
-function buildMergedSeries(nodes: NodeSnapshot[], regionFilter: string) {
+function buildMergedSeries(
+  nodes: NodeSnapshot[],
+  regionFilter: string,
+  timeframe: "1h" | "24h",
+) {
   const filtered =
     regionFilter === "all"
       ? nodes
       : nodes.filter((n) => n.region === regionFilter);
 
-  const STEP_MS = 15_000;
-  const MAX_GAP_MS = 25_000;
+  const STEP_MS = timeframe === "24h" ? 300_000 : 15_000;
+  const MAX_GAP_MS = timeframe === "24h" ? 480_000 : 25_000;
 
-  // Sort each node's series and collect the unified 15s bucket timeline.
-  const perNode = filtered.map((node) =>
-    [...node.series].sort((a, b) => a.ts - b.ts),
-  );
+  // Sort each node's series and collect the unified bucket timeline.
+  const perNode = filtered.map((node) => {
+    const src =
+      timeframe === "24h" && node.series_24h && node.series_24h.length > 0
+        ? node.series_24h
+        : node.series;
+    return [...src].sort((a, b) => a.ts - b.ts);
+  });
 
   const bucketSet = new Set<number>();
   for (const series of perNode) {
@@ -241,6 +249,7 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
   const [metricTab, setMetricTab] = React.useState<
     "throughput" | "clients" | "health" | "resources"
   >("throughput");
+  const [timeframe, setTimeframe] = React.useState<"1h" | "24h">("1h");
   const [regionFilter, setRegionFilter] = React.useState<string>("all");
   const [copiedHost, setCopiedHost] = React.useState<string | null>(null);
   const [browserRtts, setBrowserRtts] = React.useState<Record<string, number | null>>({});
@@ -267,8 +276,8 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
   }, [live, fetchMetrics]);
 
   const series = React.useMemo(
-    () => buildMergedSeries(data.nodes, regionFilter),
-    [data.nodes, regionFilter],
+    () => buildMergedSeries(data.nodes, regionFilter, timeframe),
+    [data.nodes, regionFilter, timeframe],
   );
   const dailyData = React.useMemo(() => buildDailyHistory(data.nodes), [data.nodes]);
 
@@ -431,7 +440,9 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
             <div className="space-y-1">
               <CardTitle className="text-base font-medium">Realtime Telemetry</CardTitle>
               <CardDescription>
-                Rolling 60-minute window sampled every 15 seconds
+                {timeframe === "1h"
+                  ? "Rolling 60-minute window sampled every 15 seconds"
+                  : "Rolling 24-hour window aggregated in 5-minute buckets"}
               </CardDescription>
             </div>
 
@@ -452,6 +463,20 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                   </TabsTrigger>
                   <TabsTrigger value="resources" className="text-xs px-2.5">
                     Resources
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+
+              <Tabs
+                value={timeframe}
+                onValueChange={(v) => setTimeframe(v as "1h" | "24h")}
+              >
+                <TabsList className="h-8">
+                  <TabsTrigger value="1h" className="text-xs px-2.5">
+                    1h
+                  </TabsTrigger>
+                  <TabsTrigger value="24h" className="text-xs px-2.5">
+                    24h
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -891,7 +916,21 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
                 </div>
                 <div className="flex items-center justify-between py-2.5">
                   <dt className="text-muted-foreground">Discovery TXT</dt>
-                  <dd className="font-mono font-medium">relays.atlify.com</dd>
+                  <dd className="font-mono font-medium">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy("relays.atlify.com")}
+                      className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+                      title="Copy DNS TXT discovery hostname"
+                    >
+                      relays.atlify.com
+                      {copiedHost === "relays.atlify.com" ? (
+                        <Check className="h-3 w-3 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-3 w-3 opacity-60" />
+                      )}
+                    </button>
+                  </dd>
                 </div>
               </dl>
             </CardContent>
@@ -902,14 +941,24 @@ export function RelayDashboard({ initialData }: { initialData: FleetSnapshot }) 
       <footer className="mt-8 border-t">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6">
           <span>End-to-end TLS 1.3 encrypted QUIC · Aggregate operational metrics only</span>
-          <a
-            href="https://github.com/kongeskog/atlify-relay"
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono hover:text-foreground"
-          >
-            kongeskog/atlify-relay
-          </a>
+          <div className="flex items-center gap-4 font-mono">
+            <a
+              href="/api/badge.svg"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-foreground"
+            >
+              badge.svg
+            </a>
+            <a
+              href="https://github.com/kongeskog/atlify-relay"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-foreground"
+            >
+              kongeskog/atlify-relay
+            </a>
+          </div>
         </div>
       </footer>
     </div>
