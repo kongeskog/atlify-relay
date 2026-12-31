@@ -637,14 +637,14 @@ export function RelayTopology({
 
           {/* Ambient glows behind the two relay regions */}
           <circle
-            cx="338"
+            cx="322"
             cy="126"
             r="118"
             fill="url(#ambientUs)"
             opacity={usDimmed ? 0.2 : 1}
           />
           <circle
-            cx="622"
+            cx="638"
             cy="126"
             r="118"
             fill="url(#ambientEu)"
@@ -690,7 +690,7 @@ export function RelayTopology({
           <g opacity={usDimmed ? 0.14 : 1}>
             <path
               id="pUs0"
-              d="M 146 77 C 186 77, 198 104, 234 108"
+              d="M 146 77 C 178 77, 188 104, 218 108"
               fill="none"
               stroke={usOk ? "#38bdf8" : "#ef4444"}
               strokeWidth={usActive && relayHighlighted ? 1.8 : 1.1}
@@ -701,7 +701,7 @@ export function RelayTopology({
             />
             <path
               id="pUs1"
-              d="M 134 131 C 176 131, 192 126, 234 126"
+              d="M 134 131 C 168 131, 184 126, 218 126"
               fill="none"
               stroke={usOk ? "#38bdf8" : "#ef4444"}
               strokeWidth={
@@ -718,7 +718,7 @@ export function RelayTopology({
             />
             <path
               id="pUs2"
-              d="M 146 185 C 186 185, 198 148, 234 144"
+              d="M 146 185 C 178 185, 188 148, 218 144"
               fill="none"
               stroke={usOk ? "#38bdf8" : "#ef4444"}
               strokeWidth={usPeerCount >= 3 && relayHighlighted ? 1.8 : 1.1}
@@ -733,7 +733,7 @@ export function RelayTopology({
           <g opacity={euDimmed ? 0.14 : 1}>
             <path
               id="pEu0"
-              d="M 814 77 C 774 77, 762 104, 726 108"
+              d="M 814 77 C 782 77, 772 104, 742 108"
               fill="none"
               stroke={euOk ? "#38bdf8" : "#ef4444"}
               strokeWidth={euActive && relayHighlighted ? 1.8 : 1.1}
@@ -744,7 +744,7 @@ export function RelayTopology({
             />
             <path
               id="pEu1"
-              d="M 826 131 C 784 131, 768 126, 726 126"
+              d="M 826 131 C 792 131, 776 126, 742 126"
               fill="none"
               stroke={euOk ? "#38bdf8" : "#ef4444"}
               strokeWidth={
@@ -761,7 +761,7 @@ export function RelayTopology({
             />
             <path
               id="pEu2"
-              d="M 814 185 C 774 185, 762 148, 726 144"
+              d="M 814 185 C 782 185, 772 148, 742 144"
               fill="none"
               stroke={euOk ? "#38bdf8" : "#ef4444"}
               strokeWidth={euPeerCount >= 3 && relayHighlighted ? 1.8 : 1.1}
@@ -775,7 +775,7 @@ export function RelayTopology({
           {/* Transatlantic inter-region relay link */}
           <path
             id="pMesh"
-            d="M 442 126 Q 480 104, 518 126"
+            d="M 426 126 Q 480 98, 534 126"
             fill="none"
             stroke={isLifecycle && relayHighlighted ? "#38bdf8" : "#475569"}
             strokeWidth={isLifecycle && relayHighlighted ? 1.8 : 1.25}
@@ -790,15 +790,15 @@ export function RelayTopology({
           />
           <text
             x="480"
-            y="102"
+            y="99"
             textAnchor="middle"
             fill="#64748b"
             fontFamily="var(--font-geist-mono), ui-monospace, monospace"
             fontSize="9"
-            letterSpacing="0.06em"
+            letterSpacing="0.08em"
             opacity={regionFilter === "all" ? 0.85 : 0.25}
           >
-            RELAYS.ATLIFY
+            MESH
           </text>
 
           {/* Direct P2P / QAD path across bottom */}
@@ -913,7 +913,7 @@ export function RelayTopology({
           {/* Outbound HTTPS Telemetry Push curves (Option B zero-inbound) */}
           <path
             id="pTelemUs"
-            d="M 338 174 C 338 232, 366 296, 386 303"
+            d="M 322 174 C 322 232, 360 296, 386 303"
             fill="none"
             stroke="#8b5cf6"
             strokeWidth="1.2"
@@ -922,7 +922,7 @@ export function RelayTopology({
           />
           <path
             id="pTelemEu"
-            d="M 622 174 C 622 232, 594 296, 574 303"
+            d="M 638 174 C 638 232, 600 296, 574 303"
             fill="none"
             stroke="#8b5cf6"
             strokeWidth="1.2"
@@ -1072,7 +1072,7 @@ export function RelayTopology({
 
           {/* US West Relay */}
           <g
-            transform="translate(234, 78)"
+            transform="translate(218, 78)"
             opacity={usDimmed ? 0.35 : 1}
             className="cursor-pointer"
             onClick={() => handleNodeClick("us-west-2")}
@@ -1167,7 +1167,7 @@ export function RelayTopology({
 
           {/* EU Central Relay */}
           <g
-            transform="translate(518, 78)"
+            transform="translate(534, 78)"
             opacity={euDimmed ? 0.35 : 1}
             className="cursor-pointer"
             onClick={() => handleNodeClick("eu-central-1")}
